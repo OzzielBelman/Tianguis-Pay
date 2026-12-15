@@ -1,0 +1,96 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+    html { -webkit-tap-highlight-color: transparent; }
+    summary { @apply select-none; }
+    /* @csrf / @method son el primer hijo del form: que no generen hueco con space-y-* */
+    form > input[type="hidden"] + :not(input[type="hidden"]) { margin-top: 0 !important; }
+}
+
+@layer components {
+    /* Superficies */
+    .card { @apply rounded-xl bg-white p-4 shadow-sm ring-1 ring-gray-200 sm:p-6; }
+    .section-header { @apply mb-3 flex flex-wrap items-center justify-between gap-2; }
+    .panel { @apply rounded-lg border border-gray-200 p-3 sm:p-4; }
+
+    /* Botones: objetivo táctil de 44px en móvil */
+    .btn { @apply inline-flex min-h-[2.75rem] items-center justify-center gap-1 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 active:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-[2.5rem]; }
+    .btn-primary { @apply border-transparent bg-indigo-700 text-white hover:bg-indigo-800 active:bg-indigo-900; }
+    .btn-mobile-block { @apply w-full sm:w-auto; }
+
+    /* Grupo de botones: rejilla 2×N en móvil, fila en pantallas mayores */
+    .btn-group { @apply grid grid-cols-2 gap-2 sm:flex sm:flex-wrap; }
+    .btn-group > form > .btn { @apply w-full; }
+
+    /* Acciones del encabezado de página */
+    .page-actions { @apply flex w-full flex-wrap items-center gap-2 sm:w-auto; }
+    .page-actions > .btn,
+    .page-actions > form { @apply grow sm:grow-0; }
+    .page-actions > form > .btn { @apply w-full; }
+
+    /* Formularios (text-base evita el zoom automático de iOS) */
+    .label { @apply block text-sm font-medium text-gray-700; }
+    .input { @apply mt-1 block w-full rounded-lg border-gray-300 text-base shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm; }
+    .hint { @apply mt-1 text-xs text-gray-500; }
+    .field-error { @apply mt-1 text-sm text-red-600; }
+    .check { @apply flex min-h-[2.75rem] items-center gap-3 text-sm sm:min-h-0; }
+    .check input[type="checkbox"] { @apply h-5 w-5 rounded border-gray-300 text-indigo-700 focus:ring-indigo-500 sm:h-4 sm:w-4; }
+
+    .link { @apply text-indigo-700 underline hover:text-indigo-900; }
+    .badge { @apply inline-block whitespace-nowrap rounded px-2 py-0.5 text-xs font-medium; }
+
+    /* Tablas */
+    .table { @apply min-w-full divide-y divide-gray-200 text-sm; }
+    .table th { @apply px-3 py-2 text-left font-semibold text-gray-600; }
+    .table td { @apply px-3 py-2 align-top; }
+
+    /* Listas de definición: apiladas en móvil, dos columnas desde sm */
+    .dl { @apply grid grid-cols-1 text-sm sm:grid-cols-[minmax(0,11rem)_1fr] sm:gap-x-4 sm:gap-y-2; }
+    .dl dt { @apply mt-3 text-xs font-medium uppercase tracking-wide text-gray-500 first:mt-0 sm:mt-0 sm:text-sm sm:font-normal sm:normal-case sm:tracking-normal; }
+    .dl dd { @apply mt-0.5 [overflow-wrap:anywhere] sm:mt-0; }
+
+    /* QR: se ajusta al ancho disponible sin pasar de 320px */
+    .qr-media { @apply h-auto w-full max-w-[320px]; }
+}
+
+/*
+ * .table-stack: debajo de md cada fila se muestra como tarjeta;
+ * cada celda pinta su encabezado desde data-label.
+ */
+@media (max-width: 767.98px) {
+    .table-stack,
+    .table-stack tbody,
+    .table-stack tr,
+    .table-stack td { display: block; width: 100%; }
+    .table-stack thead { display: none; }
+    .table-stack > tbody { border-top-width: 0; }
+    .table-stack tr { padding: 0.75rem 0; }
+    .card.p-0 .table-stack tr { padding-inline: 1rem; }
+    .table-stack td {
+        position: relative;
+        padding: 0.3rem 0 0.3rem 40%;
+        text-align: right;
+        overflow-wrap: anywhere;
+    }
+    .table-stack td[data-label]::before {
+        content: attr(data-label);
+        position: absolute;
+        left: 0;
+        top: 0.3rem;
+        width: 38%;
+        text-align: left;
+        font-weight: 500;
+        color: theme('colors.gray.500');
+    }
+    .table-stack td.td-action { padding-left: 0; padding-top: 0.5rem; }
+    .table-stack td.td-action a { display: inline-block; padding: 0.25rem 0; font-weight: 500; }
+}
+
+@media print {
+    body * { visibility: hidden; }
+    .print-area, .print-area * { visibility: visible; }
+    .print-area { position: absolute; inset: 0; box-shadow: none; text-align: center; }
+    .no-print { display: none !important; }
+}
