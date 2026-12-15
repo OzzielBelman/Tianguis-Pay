@@ -86,6 +86,27 @@ class CodiPushNotificationTest extends TestCase
         $this->assertSame(CodiPushStatus::Expired, $push->fresh()->status);
     }
 
+    public function test_status_endpoint_detects_payment_automatically(): void
+    {
+        $push = CodiPushNotification::create([
+            'amount' => 250, 'phone_number' => '5512345678', 'expiration' => 360, 'num_ref' => '0',
+            'status' => CodiPushStatus::Sent, 'transaction_id' => 'TXN9', 'expires_at' => now()->addMinutes(5),
+        ]);
+
+        Http::fake(['api.pey.mx/transaction/TXN9' => Http::response([
+            'id' => 'TXN9', 'status' => 'PAID', 'amount' => 250, 'paymentMethod' => 'CODI',
+            'payableType' => 'API_CODI_PN', 'dateCreated' => 1704067200, 'datePaid' => 1704067260,
+        ])]);
+
+        $this->getJson(route('codi-push.status', $push))
+            ->assertOk()
+            ->assertJson(['status' => 'PAID', 'open' => false, 'paid' => true])
+            ->assertSessionHas('status');
+
+        $this->assertSame(CodiPushStatus::Paid, $push->fresh()->status);
+        $this->get(route('codi-push.show', $push))->assertOk()->assertDontSee('data-payment-watch', false);
+    }
+
     public function test_pages_render(): void
     {
         $push = CodiPushNotification::create([

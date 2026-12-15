@@ -7,6 +7,7 @@ use App\Models\BankAccount;
 use App\Models\CodiQr;
 use App\Services\Pey\CodiQrService;
 use App\Services\Pey\Exceptions\PeyApiException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
@@ -40,6 +41,12 @@ class CodiQrController extends Controller
     public function show(CodiQr $codiQr): View
     {
         return view('codi-qr.show', ['qr' => $codiQr->load('transactions', 'bankAccount')]);
+    }
+
+    /** GET /codi-qr/{id}/status — verificación automática del pago desde la página del QR. */
+    public function status(CodiQr $codiQr): JsonResponse
+    {
+        return $this->paymentStatusResponse($codiQr, fn (CodiQr $qr) => $this->service->syncStatus($qr));
     }
 
     public function refresh(CodiQr $codiQr): RedirectResponse

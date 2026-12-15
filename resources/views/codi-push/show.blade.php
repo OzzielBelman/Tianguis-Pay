@@ -21,6 +21,7 @@
                 </p>
             @endif
 
+            <x-payment-watcher :model="$push" :url="route('codi-push.status', $push)" />
             @if ($push->transaction_id)
                 <form method="POST" action="{{ route('codi-push.refresh', $push) }}" data-once class="mt-4">
                     @csrf

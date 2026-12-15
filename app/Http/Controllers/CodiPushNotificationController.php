@@ -7,6 +7,7 @@ use App\Models\BankAccount;
 use App\Models\CodiPushNotification;
 use App\Services\Pey\CodiPushService;
 use App\Services\Pey\Exceptions\PeyApiException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
@@ -41,6 +42,12 @@ class CodiPushNotificationController extends Controller
     public function show(CodiPushNotification $push): View
     {
         return view('codi-push.show', ['push' => $push->load('transactions', 'bankAccount')]);
+    }
+
+    /** GET /codi-push/{id}/status — verificación automática del pago desde la página del cobro. */
+    public function status(CodiPushNotification $push): JsonResponse
+    {
+        return $this->paymentStatusResponse($push, fn (CodiPushNotification $p) => $this->service->syncStatus($p));
     }
 
     public function refresh(CodiPushNotification $push): RedirectResponse

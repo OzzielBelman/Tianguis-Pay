@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\CodiPushStatus;
+use App\Models\Concerns\HasPaymentWindow;
 use App\Models\Concerns\TracksPeyErrors;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -12,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class CodiPushNotification extends Model
 {
-    use HasUlids, TracksPeyErrors;
+    use HasPaymentWindow, HasUlids, TracksPeyErrors;
 
     protected $fillable = [
         'transaction_id', 'codi_id', 'amount', 'phone_number', 'concept', 'expiration', 'num_ref',
@@ -51,11 +52,6 @@ class CodiPushNotification extends Model
     public function scopeOpen(Builder $query): void
     {
         $query->where('status', CodiPushStatus::Sent);
-    }
-
-    public function isExpired(): bool
-    {
-        return $this->expires_at !== null && $this->expires_at->isPast();
     }
 
     /** 55 1234 5678 → para mostrar sin exponer el número completo. */

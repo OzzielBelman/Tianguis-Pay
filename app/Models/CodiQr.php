@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\CodiQrStatus;
+use App\Models\Concerns\HasPaymentWindow;
 use App\Models\Concerns\TracksPeyErrors;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -12,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class CodiQr extends Model
 {
-    use HasUlids, TracksPeyErrors;
+    use HasPaymentWindow, HasUlids, TracksPeyErrors;
 
     protected $fillable = [
         'codi_qr_id', 'amount', 'concept', 'expiration', 'num_ref', 'bank_account_id',
@@ -62,10 +63,5 @@ class CodiQr extends Model
     public function isOpenAmount(): bool
     {
         return (float) $this->amount === 0.0;
-    }
-
-    public function isExpired(): bool
-    {
-        return $this->expires_at !== null && $this->expires_at->isPast();
     }
 }

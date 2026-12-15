@@ -175,6 +175,117 @@ class CodiQrTest extends TestCase
         $this->assertSame(CodiQrStatus::Expired, $qr->fresh()->status);
     }
 
+    public function test_status_endpoint_detects_payment_automatically(): void
+    {
+        $qr = CodiQr::create([
+            'amount' => 10, 'expiration' => 600, 'num_ref' => '0', 'status' => CodiQrStatus::Created,
+            'codi_qr_id' => 'LIVE1', 'qr_string' => 'q', 'expires_at' => now()->addMinutes(5),
+        ]);
+
+        Http::fake(['api.pey.mx/transaction/codi/qr/LIVE1*' => Http::response([
+            'items' => [['id' => '01HXYZTXN1234567890ABCDE09', 'status' => 'PAID', 'amount' => 10,
+                'paymentMethod' => 'CODI', 'dateCreated' => 1704067200, 'datePaid' => 1704067210]],
+            'nextToken' => null,
+        ])]);
+
+        $this->getJson(route('codi-qr.status', $qr))
+            ->assertOk()
+            ->assertJson(['status' => 'PAID', 'label' => 'Pagado', 'open' => false, 'paid' => true, 'error' => null])
+            ->assertSessionHas('status', '¡Pago recibido! Pey confirmó el pago.');
+
+        $this->assertSame(CodiQrStatus::Paid, $qr->fresh()->status);
+    }
+
+    public function test_status_endpoint_keeps_waiting_while_unpaid(): void
+    {
+        $qr = CodiQr::create([
+            'amount' => 10, 'expiration' => 600, 'num_ref' => '0', 'status' => CodiQrStatus::Created,
+            'codi_qr_id' => 'WAIT1', 'qr_string' => 'q', 'expires_at' => now()->addMinutes(5),
+        ]);
+
+        Http::fake(['api.pey.mx/transaction/codi/qr/WAIT1*' => Http::response(['items' => [], 'nextToken' => null])]);
+
+        $this->getJson(route('codi-qr.status', $qr))
+            ->assertOk()
+            ->assertJson(['status' => 'CREATED', 'open' => true, 'paid' => false])
+            ->assertSessionMissing('status');
+    }
+
+    public function test_status_endpoint_does_not_hit_pey_again_within_min_interval(): void
+    {
+        $qr = CodiQr::create([
+            'amount' => 10, 'expiration' => 600, 'num_ref' => '0', 'status' => CodiQrStatus::Created,
+            'codi_qr_id' => 'DEB1', 'qr_string' => 'q', 'expires_at' => now()->addMinutes(5),
+            'synced_at' => now(),
+        ]);
+
+        Http::fake();
+
+        $this->getJson(route('codi-qr.status', $qr))->assertOk()->assertJson(['status' => 'CREATED', 'open' => true]);
+
+        Http::assertNothingSent();
+    }
+
+    public function test_status_endpoint_does_not_call_pey_for_closed_qr(): void
+    {
+        $qr = CodiQr::create([
+            'amount' => 10, 'expiration' => 600, 'num_ref' => '0', 'status' => CodiQrStatus::Paid,
+            'codi_qr_id' => 'DONE1', 'qr_string' => 'q',
+        ]);
+
+        Http::fake();
+
+        $this->getJson(route('codi-qr.status', $qr))->assertOk()->assertJson(['status' => 'PAID', 'open' => false]);
+
+        Http::assertNothingSent();
+    }
+
+    public function test_status_endpoint_reports_pey_errors_without_failing(): void
+    {
+        $qr = CodiQr::create([
+            'amount' => 10, 'expiration' => 600, 'num_ref' => '0', 'status' => CodiQrStatus::Created,
+            'codi_qr_id' => 'ERR1', 'qr_string' => 'q', 'expires_at' => now()->addMinutes(5),
+        ]);
+
+        Http::fake(['api.pey.mx/transaction/codi/qr/ERR1*' => Http::response($this->peyError('CALL_LIMIT_REACHED'), 429)]);
+
+        $this->getJson(route('codi-qr.status', $qr))
+            ->assertOk()
+            ->assertJson(['status' => 'CREATED', 'open' => true, 'error' => ['rate_limited' => true]]);
+    }
+
+    public function test_sync_waits_grace_period_before_expiring(): void
+    {
+        $qr = CodiQr::create([
+            'amount' => 100, 'expiration' => 360, 'num_ref' => '0', 'status' => CodiQrStatus::Created,
+            'codi_qr_id' => 'GRACE1', 'qr_string' => 'q', 'expires_at' => now()->subSeconds(10),
+        ]);
+
+        Http::fake(['api.pey.mx/transaction/codi/qr/GRACE1*' => Http::response(['items' => [], 'nextToken' => null])]);
+
+        $this->post(route('codi-qr.refresh', $qr));
+
+        // Vencido hace 10 s: dentro del margen de gracia, un pago tardío aún puede aparecer.
+        $this->assertSame(CodiQrStatus::Created, $qr->fresh()->status);
+    }
+
+    public function test_show_page_includes_watcher_only_while_open(): void
+    {
+        $open = CodiQr::create([
+            'amount' => 10, 'expiration' => 600, 'num_ref' => '0', 'status' => CodiQrStatus::Created,
+            'codi_qr_id' => 'W1', 'qr_string' => 'q', 'expires_at' => now()->addMinutes(5),
+        ]);
+        $paid = CodiQr::create([
+            'amount' => 10, 'expiration' => 600, 'num_ref' => '0', 'status' => CodiQrStatus::Paid,
+            'codi_qr_id' => 'W2', 'qr_string' => 'q',
+        ]);
+
+        $this->get(route('codi-qr.show', $open))->assertOk()
+            ->assertSee('data-payment-watch', false)
+            ->assertSee(route('codi-qr.status', $open), false);
+        $this->get(route('codi-qr.show', $paid))->assertOk()->assertDontSee('data-payment-watch', false);
+    }
+
     public function test_pages_render(): void
     {
         $qr = CodiQr::create([

@@ -132,6 +132,89 @@ function bindForms() {
     });
 }
 
+/* ---------- Verificación automática del pago (Pey no tiene webhooks) ---------- */
+const WATCH_INTERVAL_MS = 5000; // ritmo normal mientras el cobro está abierto
+const WATCH_SLOW_MS = 15000; // tras 10 minutos esperando (p. ej. QR sin expiración)
+const WATCH_SLOW_AFTER_MS = 10 * 60 * 1000;
+const WATCH_BACKOFF_MS = 30000; // si Pey o la app limitan las consultas
+
+function watchPayments() {
+    const box = $('[data-payment-watch]');
+    if (!box) return;
+
+    const url = box.dataset.statusUrl;
+    const text = $('[data-watch-text]', box);
+    const startedAt = Date.now();
+    let timer = null;
+    let failures = 0;
+    let done = false;
+
+    const setTone = (tone, message) => {
+        const tones = {
+            info: 'bg-blue-50 text-blue-800 ring-blue-200',
+            ok: 'bg-green-50 text-green-800 ring-green-200',
+            warn: 'bg-amber-50 text-amber-900 ring-amber-200',
+        };
+        Object.values(tones).forEach((c) => box.classList.remove(...c.split(' ')));
+        box.classList.add(...tones[tone].split(' '));
+        text.textContent = message;
+    };
+
+    const finish = (paid, label) => {
+        done = true;
+        clearTimeout(timer);
+        $('[data-watch-dot]', box)?.remove();
+        setTone(paid ? 'ok' : 'info', paid ? '¡Pago recibido! Actualizando…' : `Estatus: ${label}. Actualizando…`);
+        // Recarga para mostrar el estatus, las transacciones y el aviso que dejó el servidor.
+        setTimeout(() => window.location.reload(), 1200);
+    };
+
+    const schedule = (ms) => {
+        clearTimeout(timer);
+        if (!done && !document.hidden) timer = setTimeout(check, ms);
+    };
+
+    const nextDelay = () => (Date.now() - startedAt > WATCH_SLOW_AFTER_MS ? WATCH_SLOW_MS : WATCH_INTERVAL_MS);
+
+    async function check() {
+        if (done || document.hidden) return;
+        try {
+            const res = await fetch(url, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+            if (res.status === 429) {
+                setTone('warn', 'Demasiadas consultas; se reintenta en unos segundos…');
+                return schedule(WATCH_BACKOFF_MS);
+            }
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+            const data = await res.json();
+            failures = 0;
+
+            if (!data.open) return finish(data.paid, data.label);
+
+            if (data.error) {
+                setTone('warn', `No se pudo verificar con Pey: ${data.error.message} Reintentando…`);
+                return schedule(data.error.rate_limited ? WATCH_BACKOFF_MS : nextDelay());
+            }
+
+            setTone('info', 'Esperando pago… se verifica automáticamente');
+            schedule(nextDelay());
+        } catch (err) {
+            console.error(err);
+            failures += 1;
+            setTone('warn', 'Sin conexión para verificar el pago. Reintentando…');
+            schedule(Math.min(WATCH_BACKOFF_MS, WATCH_INTERVAL_MS * 2 ** failures));
+        }
+    }
+
+    // En segundo plano no se consulta; al volver a la pestaña se verifica de inmediato.
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) clearTimeout(timer);
+        else if (!done) check();
+    });
+
+    schedule(WATCH_INTERVAL_MS);
+}
+
 /* ---------- Menú de navegación en móvil ---------- */
 function bindNav() {
     const toggle = $('[data-nav-toggle]');
@@ -160,6 +243,7 @@ function bindNav() {
 document.addEventListener('DOMContentLoaded', () => {
     bindNav();
     renderQrCodes();
+    watchPayments();
     bindActions();
     countdowns();
     bindForms();

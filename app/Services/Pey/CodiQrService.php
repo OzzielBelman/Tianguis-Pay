@@ -81,7 +81,8 @@ final class CodiQrService
 
     /**
      * Sincroniza GET /transaction/codi/qr/{IDC}:
-     * con al menos un pago → PAID (paid_at = primer pago); si no y ya expiró → EXPIRED.
+     * con al menos un pago → PAID (paid_at = primer pago); si no y ya pasó la ventana
+     * de pago (expiración + margen de gracia) → EXPIRED.
      *
      * @throws PeyApiException
      */
@@ -109,7 +110,7 @@ final class CodiQrService
         if ($firstPaid !== null) {
             $changes['status'] = CodiQrStatus::Paid;
             $changes['paid_at'] = $firstPaid->date_paid ?? $firstPaid->date_created;
-        } elseif ($qr->status === CodiQrStatus::Created && $qr->isExpired()) {
+        } elseif ($qr->status === CodiQrStatus::Created && $qr->isPastPaymentWindow()) {
             $changes['status'] = CodiQrStatus::Expired;
         }
 

@@ -31,5 +31,7 @@ class AppServiceProvider extends ServiceProvider
         // Protege la cuota de Pey (CALL_LIMIT_REACHED) frente a doble clic o abuso.
         RateLimiter::for('pey-write', fn (Request $request) => Limit::perMinute(20)->by($request->user()?->id ?: $request->ip()));
         RateLimiter::for('pey-read', fn (Request $request) => Limit::perMinute(60)->by($request->user()?->id ?: $request->ip()));
+        // Verificación automática (cada 5 s por pestaña); separada para no agotar los botones "Consultar…".
+        RateLimiter::for('pey-status', fn (Request $request) => Limit::perMinute(40)->by($request->user()?->id ?: $request->ip()));
     }
 }

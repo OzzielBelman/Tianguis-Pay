@@ -28,6 +28,8 @@
                         Expira {{ $qr->expires_at->format('d/m/Y H:i') }}
                     </p>
                 @endif
+
+                <x-payment-watcher :model="$qr" :url="route('codi-qr.status', $qr)" />
             </section>
 
             <div class="no-print space-y-4">

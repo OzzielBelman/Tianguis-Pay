@@ -22,6 +22,7 @@ Route::prefix('codi-qr')->name('codi-qr.')->controller(CodiQrController::class)-
     Route::get('/create', 'create')->name('create');
     Route::post('/', 'store')->middleware('throttle:pey-write')->name('store');
     Route::get('/{codiQr}', 'show')->name('show');
+    Route::get('/{codiQr}/status', 'status')->middleware('throttle:pey-status')->name('status');
     Route::post('/{codiQr}/refresh', 'refresh')->middleware('throttle:pey-read')->name('refresh');
 });
 
@@ -31,6 +32,7 @@ Route::prefix('codi-push')->name('codi-push.')->controller(CodiPushNotificationC
     Route::get('/create', 'create')->name('create');
     Route::post('/', 'store')->middleware('throttle:pey-write')->name('store');
     Route::get('/{push}', 'show')->name('show');
+    Route::get('/{push}/status', 'status')->middleware('throttle:pey-status')->name('status');
     Route::post('/{push}/refresh', 'refresh')->middleware('throttle:pey-read')->name('refresh');
 });
 

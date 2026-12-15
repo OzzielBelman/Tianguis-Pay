@@ -73,7 +73,8 @@ final class CodiPushService
     }
 
     /**
-     * GET /transaction/{transactionId}: PAID → PAID; si sigue pendiente y ya expiró → EXPIRED.
+     * GET /transaction/{transactionId}: PAID → PAID; si sigue pendiente y ya pasó la ventana
+     * de pago (expiración + margen de gracia) → EXPIRED.
      *
      * @throws PeyApiException
      */
@@ -91,7 +92,7 @@ final class CodiPushService
             );
         } catch (PeyApiException $e) {
             // Si Pey ya no la encuentra y la solicitud expiró, la cerramos localmente.
-            if ($e->isNotFound() && $push->status === CodiPushStatus::Sent && $push->isExpired()) {
+            if ($e->isNotFound() && $push->status === CodiPushStatus::Sent && $push->isPastPaymentWindow()) {
                 $push->update(['status' => CodiPushStatus::Expired, 'synced_at' => now()]);
 
                 return $push;
@@ -105,7 +106,7 @@ final class CodiPushService
         if ($tx->status === TransactionStatus::Paid) {
             $changes['status'] = CodiPushStatus::Paid;
             $changes['paid_at'] = $tx->date_paid ?? $tx->date_created;
-        } elseif ($push->status === CodiPushStatus::Sent && $push->isExpired()) {
+        } elseif ($push->status === CodiPushStatus::Sent && $push->isPastPaymentWindow()) {
             $changes['status'] = CodiPushStatus::Expired;
         }
 
